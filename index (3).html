@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>一人暮らし収支シミュレーター</title>
+  <style>
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
+      background-color: #f4f6f9;
+      color: #1e293b;
+      margin: 0;
+      padding: 0 0 56px 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid #e2e8f0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .container {
+      max-width: 1024px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+    .header-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 12px;
+      padding-bottom: 12px;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.25;
+      margin: 0;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: #64748b;
+      margin: 2px 0 0 0;
+    }
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+      line-height: 1.4;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-amber { background: #f59e0b; color: #ffffff; }
+    .btn-amber:hover { background: #d97706; }
+    .btn-dark { background: #1e293b; color: #ffffff; }
+    .btn-dark:hover { background: #0f172a; }
+    .btn-blue { background: #2563eb; color: #ffffff; }
+    .btn-blue:hover { background: #1d4ed8; }
+    .btn-light { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+    .btn-light:hover { background: #e2e8f0; }
+    .btn-add-income { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .btn-add-income:hover { background: #d1fae5; }
+    .btn-add-expense { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .btn-add-expense:hover { background: #dbeafe; }
+    .btn-delete {
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #dc2626;
+      background: transparent;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn-delete:hover { background: #fef2f2; }
+
+    .main-content {
+      padding-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .lock-banner {
+      background: linear-gradient(90deg, #eff6ff 0%, #f8fafc 100%);
+      border-left: 4px solid #2563eb;
+      border-top: 1px solid #dbeafe;
+      border-right: 1px solid #dbeafe;
+      border-bottom: 1px solid #dbeafe;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 12px;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .copy-toast {
+      display: none;
+      color: #047857;
+      font-weight: 600;
+      background: #ecfdf5;
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid #a7f3d0;
+      font-size: 11px;
+    }
+    .copy-toast.show { display: inline-block; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (min-width: 640px) {
+      .summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 16px 20px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .summary-label { font-size: 12px; font-weight: 500; color: #64748b; }
+    .summary-val { font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .summary-sub { font-size: 12px; color: #94a3b8; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .text-slate-main { color: #0f172a; }
+    .text-rose { color: #e11d48; }
+    .text-emerald { color: #059669; }
+
+    .layout-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (min-width: 1024px) {
+      .layout-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      .col-left { grid-column: span 7 / span 7; }
+      .col-right { grid-column: span 5 / span 5; position: sticky; top: 76px; }
+    }
+    .col-left { display: flex; flex-direction: column; gap: 24px; }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+    }
+    .dot-indicator { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+    .bg-emerald-dot { background: #10b981; }
+    .bg-blue-dot { background: #2563eb; }
+
+    .item-list { display: flex; flex-direction: column; gap: 16px; }
+    .item-row {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #f1f5f9;
+      background: rgba(248, 250, 252, 0.75);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .item-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .color-dot { width: 12px; height: 12px; border-radius: 999px; flex-shrink: 0; }
+    .item-name-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: #1e293b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .item-name-input {
+      width: 100%;
+      max-width: 180px;
+      padding: 4px 8px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      color: #0f172a;
+    }
+    .item-right { display: flex; align-items: center; gap: 8px; }
+    .amount-text {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      font-variant-numeric: tabular-nums;
+    }
+    .amount-num {
+      width: 112px;
+      padding: 4px 8px;
+      text-align: right;
+      font-size: 14px;
+      font-weight: 700;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      color: #0f172a;
+      font-variant-numeric: tabular-nums;
+    }
+    .max-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: #ffffff;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(251, 191, 36, 0.8);
+      font-size: 12px;
+    }
+    .max-label { color: #475569; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+    .max-input {
+      width: 112px;
+      padding: 2px 8px;
+      text-align: right;
+      font-weight: 600;
+      color: #92400e;
+      background: rgba(255, 251, 235, 0.6);
+      border: 1px solid #fcd34d;
+      border-radius: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .max-hint { font-size: 11px; color: #94a3b8; }
+
+    .slider-area { padding-top: 4px; padding-right: 24px; }
+    @media (min-width: 640px) { .slider-area { padding-right: 48px; } }
+    .slider-box { max-width: 260px; }
+    .range-compact {
+      width: 100%;
+      max-width: 260px;
+      height: 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+      touch-action: pan-y;
+      cursor: pointer;
+    }
+    .range-compact:disabled { opacity: 0.75; cursor: not-allowed; }
+    .range-compact::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+    }
+    .range-compact::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+    }
+    .dots-wrap { position: relative; height: 24px; margin-top: 4px; }
+    .snap-dot {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: transparent;
+      border: none;
+      padding: 0;
+      transition: transform 0.12s ease;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .snap-dot:hover { transform: translateX(-50%) scale(1.25); }
+    .dot-circle { border-radius: 999px; display: block; }
+    .dot-10k { width: 12px; height: 12px; background: #475569; }
+    .dot-5k { width: 8px; height: 8px; background: #94a3b8; }
+    .dot-active { background: #2563eb; box-shadow: 0 0 0 3px #bfdbfe; transform: scale(1.2); }
+    .dot-label { margin-top: 2px; font-size: 9px; line-height: 1; color: #94a3b8; user-select: none; }
+    .snap-dot:hover .dot-label { color: #2563eb; }
+
+    .chart-box { display: flex; flex-direction: column; align-items: center; }
+    .pie-svg { width: 216px; height: 216px; }
+    .pie-caption { font-size: 12px; color: #64748b; margin-top: 4px; }
+    .legend-list { margin-top: 16px; padding-top: 12px; border-top: 1px solid #f1f5f9; display: flex; flex-direction: column; gap: 8px; }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 4px 0;
+      border-bottom: 1px solid #f8fafc;
+    }
+    .legend-row:last-child { border-bottom: none; }
+    .legend-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .legend-name { color: #334155; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .legend-right { text-align: right; font-variant-numeric: tabular-nums; flex-shrink: 0; margin-left: 8px; }
+    .legend-amt { font-weight: 600; color: #0f172a; }
+    .legend-pct { color: #94a3b8; margin-left: 4px; }
+    .empty-msg { font-size: 12px; color: #94a3b8; text-align: center; padding: 8px 0; }
+
+  </style>
+</head>
+<body>
+  <header class="sticky-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <div class="brand-badge">¥</div>
+        <div>
+          <h1 class="brand-title">一人暮らし収支シミュレーター</h1>
+          <p class="brand-sub">500円刻み ／ 5,000円スナップドット ／ 編集時上限変更・追加削除対応</p>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="toggleModeBtn" type="button" class="btn btn-amber">編集モードにする</button>
+        <button id="shareUrlBtn" type="button" class="btn btn-blue">共有URLをコピー</button>
+        <button id="resetBtn" type="button" class="btn btn-light">初期値に戻す</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="modeNotice" class="lock-banner">
+      <span id="modeNoticeText"><strong>閲覧モード：</strong>誤操作防止のため数値や上限の変更はロック中です。変更するには右上の「編集モードにする」を押してください。</span>
+      <span id="copyToast" class="copy-toast">URLをコピーしました</span>
+    </div>
+
+    <!-- サマリーカード -->
+    <section class="summary-grid">
+      <div class="card">
+        <div class="summary-label">月間収入合計</div>
+        <div id="totalIncome" class="summary-val text-slate-main">¥0</div>
+        <div id="annualIncome" class="summary-sub">年間: ¥0</div>
+      </div>
+      <div class="card">
+        <div class="summary-label">月間支出合計</div>
+        <div id="totalExpense" class="summary-val text-rose">¥0</div>
+        <div id="annualExpense" class="summary-sub">年間: ¥0</div>
+      </div>
+      <div class="card">
+        <div class="summary-label">月間収支（黒字／赤字）</div>
+        <div id="netBalance" class="summary-val text-emerald">¥0</div>
+        <div id="annualBalance" class="summary-sub">年間差額: ¥0</div>
+      </div>
+    </section>
+
+    <div class="layout-grid">
+      <!-- 左：収入・支出スライダー -->
+      <div class="col-left">
+        <!-- 収入 -->
+        <section class="card">
+          <div class="section-head">
+            <h2 class="section-title">
+              <span class="dot-indicator bg-emerald-dot"></span>
+              収入項目
+            </h2>
+            <button id="addIncomeBtn" type="button" class="btn btn-add-income">＋ 収入枠を追加</button>
+          </div>
+          <div id="incomeList" class="item-list"></div>
+        </section>
+
+        <!-- 支出 -->
+        <section class="card">
+          <div class="section-head">
+            <h2 class="section-title">
+              <span class="dot-indicator bg-blue-dot"></span>
+              支出項目
+            </h2>
+            <button id="addExpenseBtn" type="button" class="btn btn-add-expense">＋ 支出枠を追加</button>
+          </div>
+          <div id="expenseList" class="item-list"></div>
+        </section>
+      </div>
+
+      <!-- 右：円グラフと内訳 -->
+      <aside class="card col-right">
+        <h2 class="section-title" style="margin-bottom: 12px;">支出内訳（円グラフ）</h2>
+        <div class="chart-box">
+          <svg id="pieChart" viewBox="0 0 220 220" class="pie-svg"></svg>
+          <div id="pieCenterLabel" class="pie-caption">支出合計ベースの構成比</div>
+        </div>
+        <div id="legendList" class="legend-list"></div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const COLORS = [
+      '#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899',
+      '#06b6d4', '#f97316', '#84cc16', '#6366f1', '#14b8a6'
+    ];
+
+    const DEFAULT_DATA = {
+      nextId: 200,
+      incomes: [
+        { id: 101, name: '仕送り等', amount: 100000, min: 0, max: 200000, step: 500 },
+        { id: 102, name: 'アルバイト', amount: 0, min: 0, max: 200000, step: 500 },
+        { id: 103, name: '奨学金・その他', amount: 0, min: 0, max: 200000, step: 500 }
+      ],
+      expenses: [
+        { id: 1, name: '住居費', amount: 32000, min: 0, max: 150000, step: 500 },
+        { id: 2, name: '食費', amount: 20000, min: 0, max: 150000, step: 500 },
+        { id: 3, name: '光熱費', amount: 12000, min: 0, max: 150000, step: 500 },
+        { id: 4, name: '通信費', amount: 2000, min: 0, max: 150000, step: 500 },
+        { id: 5, name: '部活動など', amount: 5000, min: 0, max: 150000, step: 500 },
+        { id: 6, name: '交通費', amount: 5000, min: 0, max: 150000, step: 500 },
+        { id: 7, name: '日用品', amount: 2000, min: 0, max: 150000, step: 500 },
+        { id: 8, name: '書籍関連', amount: 3000, min: 0, max: 150000, step: 500 },
+        { id: 9, name: '予備費', amount: 10000, min: 0, max: 150000, step: 500 }
+      ]
+    };
+
+    let state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    let isEditMode = false;
+
+    function formatYen(num) {
+      return '¥' + Number(num || 0).toLocaleString('ja-JP');
+    }
+
+    function encodeStateToHash(obj) {
+      const jsonStr = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(jsonStr);
+      let binStr = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binStr += String.fromCharCode(bytes[i]);
+      }
+      return '#data=' + btoa(binStr);
+    }
+
+    function decodeStateFromHash() {
+      const hash = window.location.hash || '';
+      const match = hash.match(/data=([^&]+)/);
+      if (!match) return null;
+      try {
+        const b64 = decodeURIComponent(match[1]);
+        const binStr = atob(b64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) {
+          bytes[i] = binStr.charCodeAt(i);
+        }
+        const jsonStr = new TextDecoder().decode(bytes);
+        const parsed = JSON.parse(jsonStr);
+        if (parsed && Array.isArray(parsed.incomes) && Array.isArray(parsed.expenses)) {
+          return {
+            nextId: Number(parsed.nextId) || 200,
+            incomes: parsed.incomes.map((item, idx) => ({
+              id: item.id ?? (101 + idx),
+              name: String(item.name ?? '収入'),
+              amount: Number(item.amount) || 0,
+              min: Number(item.min) || 0,
+              max: Math.max(5000, Number(item.max) || 200000),
+              step: 500
+            })),
+            expenses: parsed.expenses.map((item, idx) => ({
+              id: item.id ?? (1 + idx),
+              name: String(item.name ?? '支出'),
+              amount: Number(item.amount) || 0,
+              min: Number(item.min) || 0,
+              max: Math.max(5000, Number(item.max) || 150000),
+              step: 500
+            }))
+          };
+        }
+      } catch (e) {
+        console.warn('ハッシュデータの復元に失敗しました:', e);
+      }
+      return null;
+    }
+
+    function syncHashSilently() {
+      try {
+        window.history.replaceState(null, '', encodeStateToHash(state));
+      } catch (_) {}
+    }
+
+    function getSnapPoints(min, max) {
+      const points = [];
+      const start = Math.ceil(min / 5000) * 5000;
+      for (let v = start; v <= max; v += 5000) {
+        points.push(v);
+      }
+      if (points.length === 0) points.push(min, max);
+      return points;
+    }
+
+    function renderSnapDotsHtml(item) {
+      const min = Number(item.min) || 0;
+      const max = Math.max(min + 500, Number(item.max) || 5000);
+      const span = max - min;
+      const points = getSnapPoints(min, max);
+
+      return points.map(val => {
+        const pct = Math.max(0, Math.min(100, ((val - min) / span) * 100));
+        const isTenK = val % 10000 === 0;
+        const isCurrent = Number(item.amount) === val;
+        const sizeClass = isTenK ? 'dot-10k' : 'dot-5k';
+        const activeClass = isCurrent ? ' dot-active' : '';
+        const labelText = val >= 10000 ? `${val / 10000}万` : `${val / 1000}k`;
+
+        return `
+          <button
+            type="button"
+            title="${formatYen(val)} に合わせる"
+            data-snap-val="${val}"
+            style="left: ${pct}%;"
+            class="snap-dot"
+          >
+            <span class="dot-circle ${sizeClass}${activeClass}"></span>
+            <span class="dot-label">${labelText}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderItemRow(item, type, index) {
+      const color = type === 'expense' ? COLORS[index % COLORS.length] : '#10b981';
+      const wrapper = document.createElement('div');
+      wrapper.className = 'item-row';
+
+      wrapper.innerHTML = `
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${color};"></span>
+            ${
+              isEditMode
+                ? `<input type="text" data-role="name" value="${escapeHtml(item.name)}" class="item-name-input" />`
+                : `<span class="item-name-label">${escapeHtml(item.name)}</span>`
+            }
+          </div>
+          <div class="flex items-center gap-2">
+            ${
+              isEditMode
+                ? `<input type="number" step="500" min="${item.min}" max="${item.max}" data-role="amount-num" value="${item.amount}" class="amount-num" />`
+                : `<span data-role="amount-text" class="amount-text">${formatYen(item.amount)}</span>`
+            }
+            <button type="button" data-role="delete" title="この枠を削除" class="btn-delete">削除</button>
+          </div>
+        </div>
+
+        ${
+          isEditMode
+            ? `
+          <div class="max-box">
+            <label class="max-label">
+              <span>上限 (max):</span>
+              <input type="number" step="5000" min="5000" max="5000000" data-role="max-input" value="${item.max}" class="max-input" />
+              <span>円</span>
+            </label>
+            <span class="max-hint">※5,000円単位の点も自動調整されます</span>
+          </div>
+        `
+            : ''
+        }
+
+        <!-- スライダー（短め・右側にスクロール余白を確保）＋ 5,000円スナップドット -->
+        <div class="slider-area">
+          <div class="slider-box">
+            <input
+              type="range"
+              data-role="slider"
+              min="${item.min}"
+              max="${item.max}"
+              step="500"
+              value="${item.amount}"
+              ${isEditMode ? '' : 'disabled'}
+              class="range-compact"
+            />
+            <div data-role="dots" class="dots-wrap">
+              ${renderSnapDotsHtml(item)}
+            </div>
+          </div>
+        </div>
+      `;
+
+      const slider = wrapper.querySelector('[data-role="slider"]');
+      const dotsContainer = wrapper.querySelector('[data-role="dots"]');
+      const amountText = wrapper.querySelector('[data-role="amount-text"]');
+      const amountNum = wrapper.querySelector('[data-role="amount-num"]');
+      const nameInput = wrapper.querySelector('[data-role="name"]');
+      const maxInput = wrapper.querySelector('[data-role="max-input"]');
+      const deleteBtn = wrapper.querySelector('[data-role="delete"]');
+
+      function applyAmount(newVal) {
+        const clamped = Math.max(item.min, Math.min(item.max, Math.round(newVal / 500) * 500));
+        item.amount = clamped;
+        slider.value = clamped;
+        if (amountText) amountText.textContent = formatYen(clamped);
+        if (amountNum && document.activeElement !== amountNum) amountNum.value = clamped;
+        dotsContainer.innerHTML = renderSnapDotsHtml(item);
+        bindDotEvents();
+        updateSummaryAndChart();
+        syncHashSilently();
+      }
+
+      function bindDotEvents() {
+        dotsContainer.querySelectorAll('[data-snap-val]').forEach(dotBtn => {
+          dotBtn.addEventListener('click', () => {
+            const snapVal = Number(dotBtn.getAttribute('data-snap-val'));
+            applyAmount(snapVal);
+          });
+        });
+      }
+
+      bindDotEvents();
+
+      if (slider && isEditMode) {
+        slider.addEventListener('input', (e) => {
+          applyAmount(Number(e.target.value));
+        });
+      }
+
+      if (amountNum && isEditMode) {
+        amountNum.addEventListener('change', (e) => {
+          applyAmount(Number(e.target.value));
+        });
+      }
+
+      if (nameInput && isEditMode) {
+        nameInput.addEventListener('input', (e) => {
+          item.name = e.target.value;
+          updateSummaryAndChart();
+          syncHashSilently();
+        });
+      }
+
+      if (maxInput && isEditMode) {
+        maxInput.addEventListener('change', (e) => {
+          const parsedMax = Math.max(5000, Math.round((Number(e.target.value) || 5000) / 500) * 500);
+          item.max = parsedMax;
+          if (item.amount > parsedMax) {
+            item.amount = parsedMax;
+          }
+          renderAll();
+          syncHashSilently();
+        });
+      }
+
+      if (deleteBtn) {
+        deleteBtn.addEventListener('click', () => {
+          if (type === 'income') {
+            state.incomes = state.incomes.filter(x => x.id !== item.id);
+          } else {
+            state.expenses = state.expenses.filter(x => x.id !== item.id);
+          }
+          renderAll();
+          syncHashSilently();
+        });
+      }
+
+      return wrapper;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function polarToCartesian(cx, cy, r, angleInDegrees) {
+      const angleInRadians = ((angleInDegrees - 90) * Math.PI) / 180.0;
+      return {
+        x: cx + r * Math.cos(angleInRadians),
+        y: cy + r * Math.sin(angleInRadians)
+      };
+    }
+
+    function describeArc(cx, cy, r, startAngle, endAngle) {
+      const start = polarToCartesian(cx, cy, r, endAngle);
+      const end = polarToCartesian(cx, cy, r, startAngle);
+      const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
+      return [
+        'M', start.x, start.y,
+        'A', r, r, 0, largeArcFlag, 0, end.x, end.y
+      ].join(' ');
+    }
+
+    function updateSummaryAndChart() {
+      const totalIncome = state.incomes.reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
+      const totalExpense = state.expenses.reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
+      const balance = totalIncome - totalExpense;
+
+      document.getElementById('totalIncome').textContent = formatYen(totalIncome);
+      document.getElementById('annualIncome').textContent = `年間: ${formatYen(totalIncome * 12)}`;
+
+      document.getElementById('totalExpense').textContent = formatYen(totalExpense);
+      document.getElementById('annualExpense').textContent = `年間: ${formatYen(totalExpense * 12)}`;
+
+      const balanceEl = document.getElementById('netBalance');
+      const sign = balance > 0 ? '+' : '';
+      balanceEl.textContent = `${sign}${formatYen(balance)}`;
+      balanceEl.className = `summary-val ${balance >= 0 ? 'text-emerald' : 'text-rose'}`;
+      document.getElementById('annualBalance').textContent = `年間差額: ${sign}${formatYen(balance * 12)}`;
+
+      const svg = document.getElementById('pieChart');
+      const legend = document.getElementById('legendList');
+      svg.innerHTML = '';
+      legend.innerHTML = '';
+
+      if (totalExpense <= 0) {
+        svg.innerHTML = `
+          <circle cx="110" cy="110" r="76" fill="none" stroke="#e2e8f0" stroke-width="28" />
+          <text x="110" y="114" text-anchor="middle" fill="#64748b" font-size="13" font-weight="600">支出 ¥0</text>
+        `;
+        legend.innerHTML = `<div class="empty-msg">表示する支出がありません</div>`;
+        return;
+      }
+
+      let currentAngle = 0;
+      const cx = 110, cy = 110, r = 74;
+
+      state.expenses.forEach((exp, idx) => {
+        const amt = Number(exp.amount) || 0;
+        const color = COLORS[idx % COLORS.length];
+        const pct = ((amt / totalExpense) * 100).toFixed(1);
+
+        if (amt > 0) {
+          const sliceAngle = (amt / totalExpense) * 360;
+          if (sliceAngle >= 359.99) {
+            svg.innerHTML += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="28" />`;
+          } else {
+            const pathData = describeArc(cx, cy, r, currentAngle, currentAngle + sliceAngle);
+            svg.innerHTML += `<path d="${pathData}" fill="none" stroke="${color}" stroke-width="28" />`;
+          }
+          currentAngle += sliceAngle;
+        }
+
+        const row = document.createElement('div');
+        row.className = 'legend-row';
+        row.innerHTML = `
+          <div class="legend-left">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
+            <span class="legend-name">${escapeHtml(exp.name)}</span>
+          </div>
+          <div class="legend-right">
+            <span class="legend-amt">${formatYen(amt)}</span>
+            <span class="legend-pct">(${pct}%)</span>
+          </div>
+        `;
+        legend.appendChild(row);
+      });
+
+      svg.innerHTML += `
+        <text x="110" y="106" text-anchor="middle" fill="#64748b" font-size="10">月間支出</text>
+        <text x="110" y="122" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="700">${formatYen(totalExpense)}</text>
+      `;
+    }
+
+    function renderAll() {
+      const incomeList = document.getElementById('incomeList');
+      const expenseList = document.getElementById('expenseList');
+      incomeList.innerHTML = '';
+      expenseList.innerHTML = '';
+
+      state.incomes.forEach((item, idx) => {
+        incomeList.appendChild(renderItemRow(item, 'income', idx));
+      });
+
+      state.expenses.forEach((item, idx) => {
+        expenseList.appendChild(renderItemRow(item, 'expense', idx));
+      });
+
+      const modeBtn = document.getElementById('toggleModeBtn');
+      const modeNoticeText = document.getElementById('modeNoticeText');
+      if (isEditMode) {
+        modeBtn.textContent = '閲覧モードに戻す';
+        modeBtn.className = 'btn btn-dark';
+        modeNoticeText.innerHTML = '<strong>編集モード：</strong>スライダー操作・金額入力・各項目の「上限 (max)」変更・項目の追加／削除が可能です。5,000円単位の点をクリックすると即座にその金額へ移動します。';
+      } else {
+        modeBtn.textContent = '編集モードにする';
+        modeBtn.className = 'btn btn-amber';
+        modeNoticeText.innerHTML = '<strong>閲覧モード：</strong>スクロール時の誤操作防止のためスライダーや上限の変更はロック中です。「＋ 収入枠を追加／＋ 支出枠を追加」や「削除」はいつでも使えます。';
+      }
+
+      updateSummaryAndChart();
+    }
+
+    document.getElementById('toggleModeBtn').addEventListener('click', () => {
+      isEditMode = !isEditMode;
+      renderAll();
+    });
+
+    document.getElementById('addIncomeBtn').addEventListener('click', () => {
+      state.incomes.push({
+        id: state.nextId++,
+        name: '追加収入',
+        amount: 0,
+        min: 0,
+        max: 200000,
+        step: 500
+      });
+      renderAll();
+      syncHashSilently();
+    });
+
+    document.getElementById('addExpenseBtn').addEventListener('click', () => {
+      state.expenses.push({
+        id: state.nextId++,
+        name: '追加支出',
+        amount: 0,
+        min: 0,
+        max: 150000,
+        step: 500
+      });
+      renderAll();
+      syncHashSilently();
+    });
+
+    document.getElementById('shareUrlBtn').addEventListener('click', async () => {
+      const shareUrl = `${window.location.origin}${window.location.pathname}${encodeStateToHash(state)}`;
+      window.location.hash = encodeStateToHash(state);
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      const toast = document.getElementById('copyToast');
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2200);
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      renderAll();
+      syncHashSilently();
+    });
+
+    const restored = decodeStateFromHash();
+    if (restored) {
+      state = restored;
+    }
+    renderAll();
+    syncHashSilently();
+  
+  </script>
+</body>
+</html>
